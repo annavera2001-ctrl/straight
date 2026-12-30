@@ -4,6 +4,6 @@ A web app for an iPad or phone that checks a tattoo stencil is on straight. It f
 device (MediaPipe Pose Landmarker, bundled in `vendor/` and `models/`). You tap the stencil's top and bottom, and it shows how many degrees it is off and which way to turn it.
 Other references: the device's level, or a line you drag. Nothing is uploaded; it works offline once opened (service worker).
 
-Open it over HTTPS (GitHub Pages), then Safari → Share → "Add to Home Screen". Guide in Hebrew: [INSTALL-HE.md](INSTALL-HE.md).
+Live at https://clever-lily-8c1026.netlify.app (Netlify deploys this repo on every push). Open it, then Safari → Share → "Add to Home Screen". Guide in Hebrew: [INSTALL-HE.md](INSTALL-HE.md).
 
 MediaPipe is © Google, Apache License 2.0 (`vendor/LICENSE-mediapipe`).
