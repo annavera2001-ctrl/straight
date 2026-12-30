@@ -292,7 +292,20 @@ function toast(msg, ms = 3500) { const t = $('#toast'); t.textContent = msg; t.h
 window.__ysApi = { toS, toF, verdict, reference, frameSize }; // for the tests
 
 // ---------- go ----------
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Updates: look for a new version at start and whenever the app comes back to the screen (an iPhone often
+// resumes a home-screen app instead of opening it again), and reload once the new version takes over.
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had || reloaded || st.sA) return; // not on the first install, and never in the middle of a marking
+    reloaded = true; location.reload();
+  });
+}
 requestAnimationFrame(draw);
 initPose();
 if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) startCamera(); else toast('הדפדפן לא נותן מצלמה כאן. אפשר לבדוק מתמונה (🖼).', 6000);

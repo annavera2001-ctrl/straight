@@ -36,3 +36,5 @@ button.big.on { background: #f1dfb2; }
 .verdict.wait { background: #222; color: #ccc; }
 .toast { position: fixed; z-index: 4; bottom: 140px; left: 50%; transform: translateX(-50%); background: #111; color: #eee; border: 1px solid #c19a4b; padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: 90vw; text-align: center; }
 .toast[hidden] { display: none; }
+
+#ver { font-size: 10px; opacity: .55; }
