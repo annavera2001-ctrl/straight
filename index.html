@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ישר?">
+<meta name="theme-color" content="#141414">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon180.png">
+<link rel="icon" href="icons/icon192.png">
+<link rel="stylesheet" href="app.css">
+<title>John Boy · ישר?</title>
+</head>
+<body>
+<div class="stage" id="stage"><video id="video" playsinline muted></video><canvas id="cv"></canvas></div>
+
+<header>
+  <div class="brand"><img src="icons/logo.png" alt="John Boy"><div><b>JOHN BOY</b><span>ישר?</span></div></div>
+  <div class="hbtns">
+    <button id="freeze" title="הקפאת התמונה כדי לסמן ולבדוק בדיוק">⏸ הקפאה</button>
+    <button id="flip" title="החלפה בין המצלמה האחורית לקדמית">🔄</button>
+    <button id="photo" title="בדיקה מתמונה מהגלריה">🖼</button>
+    <button id="save" title="שמירת התמונה עם הקווים">📸</button>
+  </div>
+</header>
+
+<div class="verdict" id="verdict" hidden><b id="vbig"></b><span id="vsmall"></span></div>
+<div class="toast" id="toast" hidden></div>
+
+<footer>
+  <div class="row">
+    <span class="lbl">לפי מה ישר</span>
+    <div class="seg" id="ref">
+      <button data-v="body" class="on">קו הגוף</button>
+      <button data-v="level">פלס</button>
+      <button data-v="manual">קו ידני</button>
+    </div>
+    <div class="seg" id="bodyline">
+      <button data-v="mid" class="on" title="קו האמצע: מאמצע הכתפיים לאמצע האגן (עמוד השדרה מהגב)">אמצע / שדרה</button>
+      <button data-v="sh" title="מקביל או ניצב לקו הכתפיים">כתפיים</button>
+      <button data-v="hip" title="מקביל או ניצב לקו האגן">אגן</button>
+    </div>
+  </div>
+  <div class="row">
+    <button class="big" id="mark">✏️ סימון הסטנסיל</button>
+    <button id="unmark" hidden>ניקוי הסימון</button>
+    <span class="tip" id="tip">מכוונים את המצלמה על ההדבקה. "סימון הסטנסיל" ואז נוגעים בראש הסטנסיל ובתחתיתו, לאורך הציר שלו.</span>
+    <span class="sp"></span>
+    <label class="tg"><input type="checkbox" id="grid"> רשת</label>
+    <label class="tg"><input type="checkbox" id="skel" checked> קווי גוף</label>
+  </div>
+</footer>
+<input type="file" id="file" accept="image/*" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
