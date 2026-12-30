@@ -28,6 +28,8 @@ button.big.on { background: #f1dfb2; }
 .verdict[hidden] { display: none; }
 .verdict b { font-size: 26px; }
 .verdict span { font-size: 14px; }
+.verdict .vfloor { margin-top: 4px; padding-top: 4px; border-top: 1px solid #ffffff40; color: #bfeaff; }
+.verdict .vfloor[hidden] { display: none; }
 .verdict.good { background: #1d6b3a; color: #e9ffef; }
 .verdict.near { background: #8a6a1a; color: #fff6da; }
 .verdict.bad { background: #8f2a22; color: #ffe8e4; }

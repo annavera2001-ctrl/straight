@@ -8,13 +8,14 @@ const F = document.createElement('canvas'); // the frozen frame or the photo
 const st = {
   mode: 'live',          // live | frozen | photo
   facing: 'environment',
-  ref: 'body',           // body | level | manual
+  ref: 'both',           // both (body + floor) | body | level | manual
   body: 'mid',           // mid | sh | hip
   marking: false,
   sA: null, sB: null,    // the stencil's axis, in frame pixels (top and bottom)
   mA: null, mB: null,    // the manual reference line, in frame pixels
   pose: null,            // landmarks in frame pixels, with visibility
   up: null,              // "up" from the device's level, on the screen
+  upF: null,             // the level at the moment the frame was frozen
   grid: false, skel: true,
   stream: null, ready: false,
 };
@@ -51,7 +52,7 @@ function stopCamera() { if (st.stream) { st.stream.getTracks().forEach((t) => t.
 function freeze() {
   if (st.mode !== 'live' || !video.videoWidth) return;
   F.width = video.videoWidth; F.height = video.videoHeight; F.getContext('2d').drawImage(video, 0, 0);
-  st.mode = 'frozen'; detectNow(F); syncButtons();
+  st.upF = st.up; st.mode = 'frozen'; detectNow(F); syncButtons();
 }
 function unfreeze() { if (!st.stream) { startCamera(); return; } st.mode = 'live'; syncButtons(); }
 function syncButtons() {
@@ -94,8 +95,10 @@ function onMotion(e) {
   st.up = [ux / n, -uy / n];
 }
 let listening = false;
+let asked = false;
 async function startLevel() {
   if (!listening) { addEventListener('devicemotion', onMotion); listening = true; }
+  if (asked) return; asked = true;
   try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { if ((await DeviceMotionEvent.requestPermission()) !== 'granted') throw 0; } } catch { toast('בלי הרשאה לחיישן התנועה הפלס משתמש בקצה המסך.', 5000); }
 }
 
@@ -104,24 +107,43 @@ const pt = (i) => (st.pose && st.pose[i] && st.pose[i].v > 0.4 ? st.pose[i].p : 
 const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const deg = (v) => Math.atan2(v[1], v[0]) * 180 / Math.PI;
+// "Up" for the picture on screen: live → the level now; frozen → the level when it was frozen; a photo has none.
+const upNow = () => (st.mode === 'live' ? st.up : st.mode === 'frozen' ? (st.upF || st.up) : null);
+const fold = (d) => ((d % 90) + 135) % 90 - 45; // (-45, 45]: parallel or square both count as straight
 // The reference line: a point on it and its direction (in frame pixels).
-function reference() {
-  const [fw, fh] = frameSize();
-  if (st.ref === 'manual') { if (!st.mA) { st.mA = [fw / 2, fh * 0.2]; st.mB = [fw / 2, fh * 0.8]; } return { p: st.mA, d: sub(st.mB, st.mA), what: 'הקו הידני' }; }
-  if (st.ref === 'level') { const u = st.up || [0, -1]; return { p: [fw / 2, fh / 2], d: u, what: st.up ? 'הפלס' : 'קצה המסך (אין פלס)' }; }
+function bodyRef() {
   const ls = pt(11), rs = pt(12), lh = pt(23), rh = pt(24);
   if (st.body === 'mid' && ls && rs && lh && rh) { const a = mid(ls, rs), b = mid(lh, rh); return { p: b, d: sub(a, b), what: 'קו האמצע של הגוף' }; }
   if (st.body === 'sh' && ls && rs) return { p: mid(ls, rs), d: sub(rs, ls), what: 'קו הכתפיים' };
   if (st.body === 'hip' && lh && rh) return { p: mid(lh, rh), d: sub(rh, lh), what: 'קו האגן' };
   return null;
 }
-// How far the stencil's axis is from the reference, folded so that parallel or square to it both count as straight.
+function levelRef(strict) {
+  const [fw, fh] = frameSize(), u = upNow();
+  if (!u && strict) return null;
+  const p = st.sA && st.sB ? mid(st.sA, st.sB) : [fw / 2, fh / 2]; // through the stencil, to compare by eye
+  return { p, d: u || [0, -1], what: u ? 'הפלס' : st.mode === 'photo' ? 'קצה התמונה (אין פלס בתמונה)' : 'קצה המסך (אין פלס)' };
+}
+function reference(kind = st.ref) {
+  const [fw, fh] = frameSize();
+  if (kind === 'manual') { if (!st.mA) { st.mA = [fw / 2, fh * 0.2]; st.mB = [fw / 2, fh * 0.8]; } return { p: st.mA, d: sub(st.mB, st.mA), what: 'הקו הידני' }; }
+  if (kind === 'level') return levelRef(false);
+  return bodyRef(); // body, and the main line of "both"
+}
+const off = (ref) => fold(deg(sub(st.sA, st.sB)) - deg(ref.d));
+// How far the stencil's axis is from the reference. With "both": the body leads, the floor comes second.
 function verdict() {
   if (!st.sA || !st.sB) return null;
+  if (st.ref === 'both') {
+    const b = bodyRef(), f = levelRef(true);
+    if (!b && !f) return { none: true };
+    if (!b) return { d: off(f), ref: f, noBody: true };
+    const v = { d: off(b), ref: b };
+    if (f) { v.floor = off(f); v.lean = fold(deg(b.d) - deg(f.d)); }
+    return v;
+  }
   const ref = reference(); if (!ref) return { none: true };
-  let d = deg(sub(st.sA, st.sB)) - deg(ref.d);
-  d = ((d % 90) + 135) % 90 - 45; // (-45, 45]
-  return { d, ref };
+  return { d: off(ref), ref };
 }
 
 // ---------- drawing ----------
@@ -158,7 +180,8 @@ function draw(t) {
     for (const i of [11, 12, 23, 24]) { const p = pt(i); if (p) { const [x, y] = toS(p); ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); } }
   }
   const ref = fw ? reference() : null;
-  if (ref) lineThrough(ref.p, ref.d, st.ref === 'manual' ? CYAN : st.ref === 'level' ? CYAN : GOLD, 2.5, [10, 7]);
+  if (ref) lineThrough(ref.p, ref.d, st.ref === 'manual' || st.ref === 'level' ? CYAN : GOLD, 2.5, [10, 7]);
+  if (fw && st.ref === 'both') { const f = levelRef(true); if (f) lineThrough(f.p, f.d, CYAN, 2, [4, 6]); }
   if (st.ref === 'manual' && st.mA) { handle(st.mA, CYAN); handle(st.mB, CYAN); }
   // the stencil
   if (st.sA) handle(st.sA, PINK, 'ר');
@@ -180,15 +203,25 @@ function showVerdict() {
   let cls = '', big = '', small = '';
   if (st.marking) { cls = 'wait'; big = st.sA ? 'עכשיו בתחתית' : 'נוגעים בראש הסטנסיל'; small = 'לאורך הציר של הסטנסיל'; }
   else if (!v) { el.hidden = true; lastV = ''; return; }
-  else if (v.none) { cls = 'wait'; big = 'לא רואה את הגוף'; small = st.ref === 'body' ? 'צריך לראות כתפיים ואגן, או לבחור "פלס" / "קו ידני"' : ''; }
+  else if (v.none) { cls = 'wait'; big = 'לא רואה את הגוף'; small = st.ref === 'body' || st.ref === 'both' ? 'צריך לראות כתפיים ואגן, או לבחור "פלס" / "קו ידני"' : ''; }
   else {
     const a = Math.abs(v.d);
     cls = a <= 1.5 ? 'good' : a <= 4 ? 'near' : 'bad';
     big = a <= 1.5 ? '✓ ישר' : a.toFixed(1) + '°';
     small = a <= 1.5 ? 'לפי ' + v.ref.what + (a >= 0.3 ? ' (' + a.toFixed(1) + '°)' : '') : 'לסובב ' + (v.d > 0 ? 'נגד כיוון השעון' : 'עם כיוון השעון') + ' · לפי ' + v.ref.what;
   }
-  const key = cls + big + small;
-  if (key !== lastV) { el.className = 'verdict ' + cls; $('#vbig').textContent = big; $('#vsmall').textContent = small; el.hidden = false; lastV = key; }
+  let floor = '';
+  if (v && !v.none && st.ref === 'both') {
+    if (v.noBody) floor = 'לא רואה את הגוף, אז לפי הרצפה בלבד';
+    else if (v.floor == null) floor = st.mode === 'photo' ? 'רצפה: אין פלס בתמונה מהגלריה' : 'רצפה: אין פלס (לגעת במסך כדי לאשר את החיישן)';
+    else {
+      const fa = Math.abs(v.floor);
+      floor = 'לרצפה: ' + (fa <= 1.5 ? '✓ ישר' : fa.toFixed(1) + '° ' + (v.floor > 0 ? 'נגד כיוון השעון' : 'עם כיוון השעון'));
+      if (Math.abs(v.lean) > 1.5) floor += ' · הגוף נוטה ' + Math.abs(v.lean).toFixed(1) + '°';
+    }
+  }
+  const key = cls + big + small + floor;
+  if (key !== lastV) { el.className = 'verdict ' + cls; $('#vbig').textContent = big; $('#vsmall').textContent = small; $('#vfloor').textContent = floor; $('#vfloor').hidden = !floor; el.hidden = false; lastV = key; }
 }
 
 // ---------- touch ----------
@@ -221,9 +254,13 @@ function segm(id, key, after) {
     st[key] = b.dataset.v; if (after) after();
   }));
 }
-segm('ref', 'ref', () => { $('#bodyline').hidden = st.ref !== 'body'; if (st.ref === 'level') startLevel(); });
+const usesLevel = () => st.ref === 'level' || st.ref === 'both';
+segm('ref', 'ref', () => { $('#bodyline').hidden = !(st.ref === 'body' || st.ref === 'both'); if (usesLevel()) startLevel(); });
+// iOS asks for the motion sensor only after a touch: ask at the first one.
+addEventListener('pointerup', () => { if (usesLevel()) startLevel(); }, { once: true });
 segm('bodyline', 'body');
 $('#mark').addEventListener('click', () => {
+  if (usesLevel()) startLevel();
   if (st.mode === 'live') freeze(); // marking needs a still picture
   st.marking = true; st.sA = null; st.sB = null; $('#mark').classList.add('on'); $('#unmark').hidden = true;
 });
